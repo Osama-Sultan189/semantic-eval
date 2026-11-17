@@ -6,13 +6,11 @@ schema in both databases.
 
 import argparse
 import sys
-from urllib.parse import urlparse
 
 import psycopg
 
-from app.config import REPO_ROOT, settings
-
-SCHEMA_PATH = REPO_ROOT / "backend" / "app" / "db" / "schema.sql"
+from app.config import settings
+from app.db.schema import VectorExtensionUnavailable, apply_schema, parse_database_url
 
 INSTALL_HINT = (
     "  macOS:          brew install postgresql@16 pgvector\n"
@@ -22,20 +20,8 @@ INSTALL_HINT = (
 )
 
 
-def _conninfo(database_url: str, dbname: str | None = None) -> dict:
-    url = database_url.replace("postgresql+psycopg://", "postgresql://")
-    parsed = urlparse(url)
-    return {
-        "host": parsed.hostname or "localhost",
-        "port": parsed.port or 5432,
-        "user": parsed.username or "postgres",
-        "password": parsed.password or "",
-        "dbname": dbname or (parsed.path.lstrip("/") or "postgres"),
-    }
-
-
 def _connect(database_url: str, dbname: str) -> psycopg.Connection:
-    info = _conninfo(database_url, dbname)
+    info = parse_database_url(database_url, dbname)
     try:
         return psycopg.connect(**info, autocommit=True, connect_timeout=5)
     except psycopg.OperationalError as exc:
@@ -61,33 +47,8 @@ def _create_database_if_missing(maint_conn: psycopg.Connection, dbname: str) -> 
     print(f"  created database '{dbname}'")
 
 
-def _ensure_vector_extension(conn: psycopg.Connection) -> None:
-    available = conn.execute(
-        "SELECT 1 FROM pg_available_extensions WHERE name = 'vector'"
-    ).fetchone()
-    if available is None:
-        print(
-            "ERROR: the 'vector' extension is not available to this Postgres server.\n"
-            f"Install pgvector for your Postgres version, then retry:\n{INSTALL_HINT}",
-            file=sys.stderr,
-        )
-        sys.exit(1)
-    conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
-
-
-def _apply_schema(conn: psycopg.Connection, reset: bool) -> None:
-    if reset:
-        conn.execute("DROP SCHEMA public CASCADE")
-        conn.execute("CREATE SCHEMA public")
-    _ensure_vector_extension(conn)
-    for statement in SCHEMA_PATH.read_text().split(";"):
-        statement = statement.strip()
-        if statement:
-            conn.execute(statement)
-
-
 def init_database(database_url: str, label: str, reset: bool) -> None:
-    dbname = _conninfo(database_url)["dbname"]
+    dbname = parse_database_url(database_url)["dbname"]
     print(f"[{label}] target database: {dbname}")
 
     maint_conn = _connect(database_url, dbname="postgres")
@@ -95,8 +56,17 @@ def init_database(database_url: str, label: str, reset: bool) -> None:
     maint_conn.close()
 
     conn = _connect(database_url, dbname=dbname)
-    _apply_schema(conn, reset=reset)
-    conn.close()
+    try:
+        apply_schema(conn, reset=reset)
+    except VectorExtensionUnavailable as exc:
+        print(
+            f"ERROR: {exc}.\n"
+            f"Install pgvector for your Postgres version, then retry:\n{INSTALL_HINT}",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    finally:
+        conn.close()
     print(f"[{label}] schema applied")
 
 

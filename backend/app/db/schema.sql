@@ -28,3 +28,16 @@ CREATE TABLE IF NOT EXISTS document_chunks (
 );
 CREATE INDEX IF NOT EXISTS document_chunks_doc_id_idx ON document_chunks (doc_id);
 CREATE INDEX IF NOT EXISTS document_chunks_batch_id_idx ON document_chunks (batch_id);
+
+CREATE TABLE IF NOT EXISTS gold_queries (
+    id        TEXT PRIMARY KEY,
+    text      TEXT NOT NULL,
+    embedding vector(384) NOT NULL
+);
+
+-- SciFact queries can have several relevant docs.
+CREATE TABLE IF NOT EXISTS gold_qrels (
+    query_id TEXT REFERENCES gold_queries(id),
+    doc_id   TEXT NOT NULL,
+    PRIMARY KEY (query_id, doc_id)
+);

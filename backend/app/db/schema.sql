@@ -41,3 +41,34 @@ CREATE TABLE IF NOT EXISTS gold_qrels (
     doc_id   TEXT NOT NULL,
     PRIMARY KEY (query_id, doc_id)
 );
+
+CREATE TABLE IF NOT EXISTS eval_snapshots (
+    id                   SERIAL PRIMARY KEY,
+    batch_id             INT REFERENCES batches(id),
+    trigger              TEXT NOT NULL CHECK (trigger IN ('ingest', 'reindex', 'manual')),
+    total_chunks         INT NOT NULL,
+    ivfflat_lists        INT NOT NULL,
+    ivfflat_probes       INT NOT NULL,
+    mrr_at_10_ann        DOUBLE PRECISION NOT NULL,
+    mrr_at_10_exact      DOUBLE PRECISION NOT NULL,
+    hit_at_10_ann        DOUBLE PRECISION NOT NULL,
+    hit_at_10_exact      DOUBLE PRECISION NOT NULL,
+    ann_recall_at_10     DOUBLE PRECISION NOT NULL,
+    ann_recall_gold      DOUBLE PRECISION NOT NULL,
+    ann_recall_fresh     DOUBLE PRECISION NOT NULL,
+    stale_conflict_count INT NOT NULL,
+    stale_wins_count     INT NOT NULL,
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Per-query ranks per snapshot; required for attribution.
+CREATE TABLE IF NOT EXISTS eval_results (
+    snapshot_id     INT REFERENCES eval_snapshots(id) ON DELETE CASCADE,
+    query_id        TEXT REFERENCES gold_queries(id),
+    ann_gold_rank   INT,
+    exact_gold_rank INT,
+    ann_top10       TEXT[] NOT NULL,
+    exact_top10     TEXT[] NOT NULL,
+    stale_win       BOOLEAN NOT NULL DEFAULT FALSE,
+    PRIMARY KEY (snapshot_id, query_id)
+);

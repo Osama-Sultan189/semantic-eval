@@ -127,3 +127,14 @@ CREATE TABLE IF NOT EXISTS calibration (
     details    JSONB NOT NULL DEFAULT '{}',
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS jobs (
+    id          UUID PRIMARY KEY,
+    type        TEXT NOT NULL,
+    status      TEXT NOT NULL CHECK (status IN ('queued', 'running', 'succeeded', 'failed')),
+    params      JSONB NOT NULL DEFAULT '{}',
+    result      JSONB,
+    error       TEXT,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    finished_at TIMESTAMPTZ
+);

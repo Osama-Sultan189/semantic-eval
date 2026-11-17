@@ -22,7 +22,7 @@ from app.projection.umap_projector import fit_on_baseline, project_batch
 CHAOS_TYPES = {"distractor", "stale", "shift"}
 
 
-def _insert_gold_queries(conn: Connection, gold_queries: list[GoldQuery]) -> None:
+def insert_gold_queries(conn: Connection, gold_queries: list[GoldQuery]) -> None:
     embeddings = embed_queries([q.text for q in gold_queries])
     conn.execute(
         text(
@@ -53,7 +53,7 @@ def ingest_baseline(conn: Connection) -> dict:
     conn.commit()
 
     gold_queries = load_scifact_gold_queries(settings.gold_query_limit, settings.seed)
-    _insert_gold_queries(conn, gold_queries)
+    insert_gold_queries(conn, gold_queries)
     conn.commit()
 
     create_index(conn, batch_id=batch_id)

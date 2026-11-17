@@ -15,8 +15,13 @@ from app.db.session import get_connection
 from app.diagnostics.recall_monitor import measure_ann_recall
 from app.index.ivfflat import create_index
 from app.index.ivfflat import reindex as reindex_index
-from app.ingest.datasets import load_fiqa_corpus_sample, load_scifact_corpus
+from app.ingest.datasets import (
+    load_fiqa_corpus_sample,
+    load_scifact_corpus,
+    load_scifact_gold_queries,
+)
 from app.ingest.pipeline import ingest_documents
+from app.orchestration import insert_gold_queries
 
 PROBE_SETTINGS = [1, 5, 10, 20]
 RESULTS_PATH = REPO_ROOT / "docs" / "spike-results.md"
@@ -50,6 +55,11 @@ def main() -> None:
         )
         conn.commit()
         print(f"  {len(docs)} docs -> {len(records)} chunks")
+
+        gold_queries = load_scifact_gold_queries(settings.gold_query_limit, settings.seed)
+        insert_gold_queries(conn, gold_queries)
+        conn.commit()
+        print(f"  {len(gold_queries)} gold queries")
 
         lists = create_index(conn, batch_id=batch_id)
         print(f"Created IVFFlat index: lists={lists}")

@@ -72,3 +72,41 @@ CREATE TABLE IF NOT EXISTS eval_results (
     stale_win       BOOLEAN NOT NULL DEFAULT FALSE,
     PRIMARY KEY (snapshot_id, query_id)
 );
+
+CREATE TABLE IF NOT EXISTS displacement_logs (
+    id                SERIAL PRIMARY KEY,
+    snapshot_id       INT REFERENCES eval_snapshots(id) ON DELETE CASCADE,
+    prev_snapshot_id  INT REFERENCES eval_snapshots(id),
+    query_id          TEXT REFERENCES gold_queries(id),
+    gold_doc_id       TEXT NOT NULL,
+    gold_chunk_id     TEXT,
+    old_ann_rank      INT,
+    new_ann_rank      INT,
+    old_exact_rank    INT,
+    new_exact_rank    INT,
+    cause             TEXT NOT NULL CHECK (cause IN ('content', 'index', 'both', 'stale_version')),
+    culprit_batch_id  INT REFERENCES batches(id),
+    culprit_chunk_ids TEXT[],
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS stale_conflicts (
+    id                SERIAL PRIMARY KEY,
+    batch_id          INT REFERENCES batches(id),
+    new_chunk_id      TEXT REFERENCES document_chunks(id),
+    existing_chunk_id TEXT REFERENCES document_chunks(id),
+    similarity        DOUBLE PRECISION NOT NULL,
+    kind              TEXT NOT NULL CHECK (kind IN ('stale_version', 'near_duplicate')),
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS alerts (
+    id          SERIAL PRIMARY KEY,
+    snapshot_id INT REFERENCES eval_snapshots(id),
+    type        TEXT NOT NULL,
+    severity    TEXT NOT NULL CHECK (severity IN ('info', 'warning', 'critical')),
+    message     TEXT NOT NULL,
+    details     JSONB NOT NULL DEFAULT '{}',
+    resolved_at TIMESTAMPTZ,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);

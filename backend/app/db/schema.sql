@@ -120,3 +120,10 @@ CREATE TABLE IF NOT EXISTS index_state (
     action            TEXT NOT NULL CHECK (action IN ('create', 'reindex', 'rebuild')),
     built_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS calibration (
+    key        TEXT PRIMARY KEY,
+    value      DOUBLE PRECISION NOT NULL,
+    details    JSONB NOT NULL DEFAULT '{}',
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

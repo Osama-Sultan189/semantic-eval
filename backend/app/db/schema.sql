@@ -138,3 +138,10 @@ CREATE TABLE IF NOT EXISTS jobs (
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     finished_at TIMESTAMPTZ
 );
+
+CREATE TABLE IF NOT EXISTS umap_points (
+    chunk_id TEXT PRIMARY KEY REFERENCES document_chunks(id) ON DELETE CASCADE,
+    batch_id INT REFERENCES batches(id),
+    x        DOUBLE PRECISION NOT NULL,
+    y        DOUBLE PRECISION NOT NULL
+);

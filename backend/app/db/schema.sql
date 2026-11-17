@@ -110,3 +110,13 @@ CREATE TABLE IF NOT EXISTS alerts (
     resolved_at TIMESTAMPTZ,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS index_state (
+    id                SERIAL PRIMARY KEY,
+    index_name        TEXT NOT NULL,
+    lists             INT NOT NULL,
+    built_on_rows     INT NOT NULL,
+    built_after_batch INT REFERENCES batches(id),
+    action            TEXT NOT NULL CHECK (action IN ('create', 'reindex', 'rebuild')),
+    built_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);

@@ -33,6 +33,7 @@ def _record_index_state(
 def _create_or_rebuild(conn: Connection, *, batch_id: int | None, action: str) -> int:
     rows = _row_count(conn)
     lists = _lists_for(rows)
+    conn.execute(text("SET LOCAL maintenance_work_mem = '512MB'"))
     conn.execute(text(f"DROP INDEX IF EXISTS {INDEX_NAME}"))
     conn.execute(
         text(
@@ -62,6 +63,7 @@ def reindex(conn: Connection, *, batch_id: int | None = None) -> int:
     lists = conn.execute(
         text("SELECT lists FROM index_state ORDER BY built_at DESC LIMIT 1")
     ).scalar_one()
+    conn.execute(text("SET LOCAL maintenance_work_mem = '512MB'"))
     conn.execute(text(f"REINDEX INDEX {INDEX_NAME}"))
     _record_index_state(conn, lists=lists, rows=rows, batch_id=batch_id, action="reindex")
     conn.commit()

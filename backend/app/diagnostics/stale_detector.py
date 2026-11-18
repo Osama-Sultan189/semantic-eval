@@ -13,7 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from app.config import settings
-from app.db.search import exact_search_batch
+from app.db.search import ann_search_batch
 
 CALIBRATION_SAMPLE = 200
 NEIGHBOR_K = 5
@@ -48,7 +48,7 @@ def calibrate_dup_threshold(conn: Connection, *, seed: int | None = None) -> flo
 
     queries = [(r.id, r.embedding) for r in sample]
     doc_by_id = {r.id: r.doc_id for r in sample}
-    hits = exact_search_batch(conn, queries, k=NEIGHBOR_K + 1)
+    hits = ann_search_batch(conn, queries, k=NEIGHBOR_K + 1)
 
     similarities = []
     for chunk_id, _ in queries:
@@ -95,9 +95,12 @@ def get_dup_threshold(conn: Connection) -> float:
 
 
 def detect_conflicts(conn: Connection, batch_id: int) -> list[dict]:
-    """For every chunk in `batch_id`, find its exact nearest neighbour among
-    chunks from *other* batches and flag stale-version / near-duplicate
-    conflicts above the calibrated threshold."""
+    """For every chunk in `batch_id`, find its approximate nearest neighbour
+    among chunks from *other* batches and flag stale-version / near-duplicate
+    conflicts above the calibrated threshold. ANN (not brute-force exact
+    search) is what keeps this tractable for large incoming batches - near-
+    duplicates are close enough in vector space that approximate search
+    finds them reliably."""
     threshold = get_dup_threshold(conn)
 
     new_rows = conn.execute(
@@ -109,7 +112,7 @@ def detect_conflicts(conn: Connection, batch_id: int) -> list[dict]:
 
     queries = [(r.id, r.embedding) for r in new_rows]
     doc_by_id = {r.id: r.doc_id for r in new_rows}
-    hits = exact_search_batch(conn, queries, k=NEIGHBOR_K)
+    hits = ann_search_batch(conn, queries, k=NEIGHBOR_K)
 
     conflicts = []
     for chunk_id, _ in queries:
